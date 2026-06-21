@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NETPULSE · WiFi Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Ambient background -->
+  <canvas id="ambient-canvas"></canvas>
+  <div class="grid-overlay"></div>
+
+  <div class="app">
+
+    <!-- ═══ TOPBAR ═══ -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <circle cx="10" cy="10" r="2.5" fill="#6366f1"/>
+            <path d="M4 10 Q4 4 10 4 Q16 4 16 10" stroke="#6366f1" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+            <path d="M1 10 Q1 1 10 1 Q19 1 19 10" stroke="#6366f1" stroke-width="1" fill="none" stroke-linecap="round" opacity="0.45"/>
+            <path d="M6.5 10 Q6.5 6.5 10 6.5 Q13.5 6.5 13.5 10" stroke="#6366f1" stroke-width="1.2" fill="none" stroke-linecap="round" opacity="0.7"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">NETPULSE</span>
+          <span class="brand-tagline">WiFi Intelligence Monitor</span>
+        </div>
+      </div>
+
+      <div class="topbar-status">
+        <div class="status-node" id="conn-node">
+          <div class="status-pulse"></div>
+          <span id="status-label">Initialising…</span>
+        </div>
+        <div class="topbar-divider"></div>
+        <div class="topbar-meta">
+          <span class="meta-label">SSID</span>
+          <span class="meta-value" id="hdr-ssid">—</span>
+        </div>
+        <div class="topbar-meta">
+          <span class="meta-label">IP</span>
+          <span class="meta-value" id="hdr-ip">—</span>
+        </div>
+        <div class="topbar-meta">
+          <span class="meta-label">BAND</span>
+          <span class="meta-value" id="hdr-band">—</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="refresh-ring">
+          <svg class="ring-svg" viewBox="0 0 36 36">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(99,102,241,0.15)" stroke-width="2"/>
+            <circle cx="18" cy="18" r="15" fill="none" stroke="#6366f1" stroke-width="2"
+              stroke-dasharray="94.25" stroke-dashoffset="94.25"
+              stroke-linecap="round" id="ring-circle" style="transform:rotate(-90deg);transform-origin:center"/>
+          </svg>
+          <span id="ring-count">3</span>
+        </div>
+        <button class="scan-btn" onclick="scanNow()">
+          <span class="scan-btn-icon">⟳</span>
+          <span>Scan</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ═══ HERO ROW ═══ -->
+    <section class="hero-row">
+
+      <!-- Radar + signal -->
+      <div class="panel panel-radar">
+        <div class="panel-label">SIGNAL</div>
+        <div class="radar-wrap">
+          <canvas id="radar-canvas" width="180" height="180"></canvas>
+          <div class="radar-data">
+            <div class="radar-dbm" id="radar-dbm">—</div>
+            <div class="radar-unit">dBm</div>
+            <div class="radar-quality" id="radar-quality">—</div>
+          </div>
+        </div>
+        <div class="signal-bars-row" id="signal-bars">
+          <div class="sbar" data-h="30"></div>
+          <div class="sbar" data-h="50"></div>
+          <div class="sbar" data-h="70"></div>
+          <div class="sbar" data-h="90"></div>
+          <div class="sbar" data-h="110"></div>
+        </div>
+      </div>
+
+      <!-- Download -->
+      <div class="panel panel-speed download">
+        <div class="panel-label">DOWNLOAD</div>
+        <div class="speed-arc-wrap">
+          <canvas id="dl-arc" width="160" height="90"></canvas>
+        </div>
+        <div class="speed-val-block">
+          <div class="speed-number" id="dl-val">—</div>
+          <div class="speed-unit">Mbps</div>
+        </div>
+        <div class="speed-meta">
+          <span class="speed-peak">Peak: <b id="dl-peak">—</b></span>
+          <span class="speed-avg">Avg: <b id="dl-avg">—</b></span>
+        </div>
+        <div class="mini-chart" id="dl-mini"></div>
+      </div>
+
+      <!-- Upload -->
+      <div class="panel panel-speed upload">
+        <div class="panel-label">UPLOAD</div>
+        <div class="speed-arc-wrap">
+          <canvas id="ul-arc" width="160" height="90"></canvas>
+        </div>
+        <div class="speed-val-block">
+          <div class="speed-number" id="ul-val">—</div>
+          <div class="speed-unit">Mbps</div>
+        </div>
+        <div class="speed-meta">
+          <span class="speed-peak">Peak: <b id="ul-peak">—</b></span>
+          <span class="speed-avg">Avg: <b id="ul-avg">—</b></span>
+        </div>
+        <div class="mini-chart" id="ul-mini"></div>
+      </div>
+
+      <!-- Latency -->
+      <div class="panel panel-latency">
+        <div class="panel-label">LATENCY</div>
+        <div class="latency-big" id="lat-big">—<span class="latency-ms">ms</span></div>
+        <div class="latency-jitter">Jitter: <span id="jitter-val">—</span> ms</div>
+        <div class="latency-hosts" id="lat-hosts"></div>
+        <canvas id="lat-chart" height="50"></canvas>
+      </div>
+
+    </section>
+
+    <!-- ═══ MAIN GRID ═══ -->
+    <section class="main-grid">
+
+      <!-- Left column: Network info -->
+      <div class="col-left">
+
+        <div class="panel">
+          <div class="panel-label">NETWORK IDENTITY</div>
+          <div class="info-rows" id="net-identity"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-label">ADDRESSING</div>
+          <div class="info-rows" id="net-addressing"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-label">SECURITY</div>
+          <div class="info-rows" id="net-security"></div>
+          <div class="sec-status" id="sec-status"></div>
+        </div>
+
+      </div>
+
+      <!-- Center column: Charts -->
+      <div class="col-center">
+
+        <div class="panel panel-chart-main">
+          <div class="panel-header">
+            <div class="panel-label">THROUGHPUT HISTORY</div>
+            <div class="chart-legend">
+              <span class="legend-dot" style="background:#6366f1"></span> DL
+              <span class="legend-dot" style="background:#22d3ee;margin-left:12px"></span> UL
+            </div>
+          </div>
+          <canvas id="main-chart" height="130"></canvas>
+        </div>
+
+        <div class="row-2col">
+          <div class="panel panel-channels">
+            <div class="panel-label">CHANNEL MAP · 2.4 GHz</div>
+            <div id="ch24-map" class="ch-map"></div>
+          </div>
+          <div class="panel panel-channels">
+            <div class="panel-label">CHANNEL MAP · 5 GHz</div>
+            <div id="ch5-map" class="ch-map ch-map-sm"></div>
+          </div>
+        </div>
+
+        <div class="panel panel-dns">
+          <div class="panel-label">DNS &amp; PACKETS</div>
+          <div class="dns-grid" id="dns-grid"></div>
+        </div>
+
+      </div>
+
+      <!-- Right column -->
+      <div class="col-right">
+
+        <div class="panel panel-uptime">
+          <div class="panel-label">SESSION</div>
+          <div class="uptime-clock" id="uptime-clock">00:00:00</div>
+          <div class="uptime-since">since <span id="since-time">—</span></div>
+          <div class="uptime-segs" id="uptime-segs"></div>
+          <div class="uptime-legend">48 × 30min segments</div>
+          <div class="session-data-row">
+            <div class="sdata-block">
+              <div class="sdata-val" id="sess-dl">0 MB</div>
+              <div class="sdata-label">Downloaded</div>
+            </div>
+            <div class="sdata-divider"></div>
+            <div class="sdata-block">
+              <div class="sdata-val" id="sess-ul">0 MB</div>
+              <div class="sdata-label">Uploaded</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel panel-log">
+          <div class="panel-label">EVENT STREAM</div>
+          <div class="log-stream" id="log-stream"></div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <footer class="app-footer">
+      <span>NETPULSE v2.0</span>
+      <span>·</span>
+      <span id="footer-time">—</span>
+      <span>·</span>
+      <span>Values estimated via browser APIs &amp; heuristics</span>
+    </footer>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
